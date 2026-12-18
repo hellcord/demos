@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11151c">
+<title>Далёкие земли · HellCord</title>
+<meta name="description" content="Летай над воксельным миром, загляни в шум Перлина и сравни рельеф до и после исправления ошибки Java int.">
+<style>
+:root{
+  color-scheme:dark;--base:#090b0f;--panel:#11151cf2;--ink:#f2efe7;--ash:#b7c1d1;
+  --amber:#ffb31a;--lilac:#ccb3ff;--warning:#ff806d;--line:#ffffff2d;
+  --margin:clamp(12px,1.8vw,26px);--mono:ui-monospace,Menlo,Consolas,monospace;
+  --top:max(var(--margin),env(safe-area-inset-top));--bottom:max(var(--margin),env(safe-area-inset-bottom));
+}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font:15px/1.45 system-ui,sans-serif;background:#628fb3;color:var(--ink);-webkit-tap-highlight-color:transparent}
+#gl, #hud{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:grab} #gl:active{cursor:grabbing}
+#hud{pointer-events:none;user-select:none;display:flex;flex-direction:column;justify-content:space-between;
+  padding:var(--top) max(var(--margin),env(safe-area-inset-right)) var(--bottom) max(var(--margin),env(safe-area-inset-left))}
+.film #hud,.clean #hud,[hidden]{display:none!important}
+.film #gl,.clean #gl{cursor:none}
+.top,.bottom,.row,.strip,.mode,.bar,.choices,.taps{display:flex;align-items:center}
+.top{justify-content:space-between;align-items:start;gap:8px}
+.bottom{align-items:center;justify-content:center;flex-direction:column;gap:10px}
+.row{justify-content:space-between;gap:8px}
+.strip{gap:4px;padding:5px}
+.glass,.drawer{pointer-events:auto;background:var(--panel);box-shadow:0 6px 26px #0509112b,0 1px 1px #0003,inset 0 0 0 1px #ffffff18;border-radius:15px}
+button,input,select{font:inherit;color:inherit;min-width:0}
+button,select{border:none;cursor:pointer;background:transparent}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:7px 12px;border-radius:10px;font-weight:600;white-space:nowrap;line-height:1.2}
+button.icon{padding:8px;min-width:40px}
+svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid white;outline-offset:1px}
+button[data-open][aria-expanded=true],button[aria-pressed=true]:not(.mode){background:var(--amber);color:#110f0b}
+@media (hover:hover){button:hover,select:hover{background:#ffffff1a}a:hover{text-decoration:underline}}
+button:active{transform:translateY(1px)}
+a{color:var(--amber);text-decoration:none}
+#title{padding:5px}
+h1{font:700 19px/1.35 var(--mono);letter-spacing:-.7px;margin:6px 12px;display:flex;align-items:center;gap:10px}
+h1 svg{color:var(--amber);width:25px;height:25px}
+h1 a{font-size:13px;color:var(--lilac);letter-spacing:0;border-left:1px solid var(--line);padding-left:12px}
+#where{width:100%;justify-content:space-between;min-height:34px;padding:6px 11px;font:13px var(--mono);font-variant-numeric:tabular-nums}
+#where b{color:var(--amber);font-weight:600} #where[aria-expanded=true] b,#where[aria-expanded=true] svg{color:#573800} #where svg{width:16px;height:16px;color:var(--ash)}
+.mode{font:700 15px var(--mono);background:#ffffff0b}
+.mode:before{content:'';display:block;width:32px;height:18px;border-radius:10px;background:radial-gradient(circle at 9px center,var(--base) 6px,transparent 6.5px),#9eaabc}
+.mode[aria-pressed=true]:before{background:radial-gradient(circle at 23px center,var(--base) 6px,transparent 6.5px),var(--amber)}
+.mode[aria-pressed=true]{color:var(--amber)}
+.bar{gap:13px;flex-wrap:wrap;justify-content:center;font-size:13px;padding:4px 11px;background:#0a101bd9;color:#dde2eb;display:flex;align-items:center;line-height:2}
+.bar b{font:700 13px var(--mono);color:var(--ink);margin:0 4px 0 9px}
+.bar b:first-child{margin-left:0} .bar span{white-space:nowrap}
+#places button svg{width:24px;height:24px} #places{max-width:100%}
+#progress{position:fixed;bottom:0;left:0;height:3px;width:0;background:var(--amber);transition:width 80ms}
+#notice{position:absolute;align-self:center;top:48%;font:600 14px var(--mono);padding:11px 16px;pointer-events:none;text-align:center;max-width:90vw}
+.drawer{position:absolute;right:max(var(--margin),env(safe-area-inset-right));top:calc(var(--top) + 60px);padding:17px;width:355px;max-width:calc(100% - var(--margin) * 2);max-height:calc(100% - var(--top) - var(--bottom) - 179px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:#10151dfc}
+.drawer.left{left:max(var(--margin),env(safe-area-inset-left));top:calc(var(--top) + 91px);max-height:calc(100% - var(--top) - var(--bottom) - 215px)}
+h2{font-size:18px;line-height:1.4;margin:0} h3,summary{font-weight:650;font-size:15px;margin:14px 0 8px}summary{cursor:pointer;color:var(--lilac)}
+#close{min-height:32px;width:32px;margin:-5px;padding:4px}
+p{margin:9px 0;color:var(--ash);font-size:14px}p:last-child{margin-bottom:0}
+label{display:block;font-size:14px;color:var(--ash);flex:1}
+input[type=number],select{border:1px solid var(--line);background:#080b10;color:var(--ink);font-family:var(--mono);padding:9px 7px;border-radius:8px;line-height:1.2}
+input[type=number]{display:block;width:100%;margin-top:5px;font-size:16px}
+input[type=range]{accent-color:var(--amber);width:100%;cursor:pointer;margin:8px 0 12px;display:block}
+input[type=checkbox]{accent-color:var(--amber);cursor:pointer;width:17px;height:17px;margin:0 5px 0 0;vertical-align:middle}
+output,dd{font:600 13px var(--mono);color:var(--amber)}
+form .row{margin-top:10px} form button{background:#2b3341;flex:none}
+form button[type=submit]{margin-top:15px;background:var(--amber);color:var(--base);width:100%}
+#seedRoll{align-self:flex-end}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.choices label{padding:6px 0;cursor:pointer;color:var(--ink)}
+.legend,dl{font-size:13px;color:var(--ash)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center;margin:10px 0}
+dd{text-align:right;margin:0;user-select:text;overflow-wrap:anywhere}
+code,kbd{font-family:var(--mono);color:var(--ink)}
+#axis,#slice{padding:6px 10px;font:14px var(--mono)}
+#probe,#view{margin-top:12px}
+.tabs{display:flex;gap:5px;background:#05080c;border-radius:10px;padding:3px}
+.tabs button{flex:1;min-height:35px;font-size:14px;padding:6px}
+#plot,#sliceImage{display:block;width:100%;height:auto;margin:8px 0;background:#090d13;border-radius:10px}
+#sliceImage{image-rendering:pixelated}
+.flag{color:var(--warning)}
+#legend{display:flex;gap:10px;justify-content:space-between}
+details{margin-top:12px;border-top:1px solid var(--line)}
+#stick,#lift{display:none;pointer-events:auto;position:fixed;touch-action:none}
+#stick{width:92px;height:92px;border:2px solid #fff9;border-radius:50%;background:#090b0f5e}
+#knob{position:absolute;top:24px;left:24px;width:40px;height:40px;background:#fffc;border-radius:50%;box-shadow:0 1px 9px #1114}
+#lift{flex-direction:column;gap:8px} #lift button{border:1px solid #fff9;min-height:46px;min-width:46px;background:#090b0f91;touch-action:none}
+@media (pointer:coarse){
+  #stick{display:block;left:24px;bottom:calc(var(--bottom) + 84px)}
+  #lift{display:flex;right:24px;bottom:calc(var(--bottom) + 80px)}
+  .drawer:not([hidden])~#stick,.drawer:not([hidden])~#lift,.bar{display:none}
+}
+@media (max-width:915px){.tool span{display:none}.tool{padding:9px;min-width:40px}h1 a{display:none}.bar{display:none}.drawer{max-height:calc(100% - var(--top) - var(--bottom) - 132px)}}
+@media (max-width:640px){
+  .top{display:grid;grid-template-columns:1fr;gap:6px}
+  #tools{justify-self:stretch;max-width:100%;justify-content:space-between}
+  #title{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center}
+  h1{font-size:16px;margin:3px 6px;width:100%} h1 a{display:inline;margin-left:auto}
+  #title{justify-content:space-between} #where{width:100%;justify-content:space-between} h1 svg{width:20px;height:20px}
+  #where{flex:1 0 100%;gap:7px;font-size:12px;padding:6px}
+  #where svg{margin-left:3px}
+  .drawer,.drawer.left{top:calc(var(--top) + 141px);width:calc(100% - var(--margin) * 2);max-height:calc(100% - var(--top) - var(--bottom) - 228px);padding:14px}
+  #places{width:100%;gap:0;justify-content:stretch}
+  #places button{font-size:12px;flex:1;flex-direction:column;gap:3px;padding:7px 2px}
+  #places button svg{height:20px;width:20px}
+  .mode{font-size:14px}.strip{padding:4px;gap:2px}
+}
+@media (max-width:640px) and (min-height:640px){.tool[data-open=diagnose] span{display:inline}}
+@media (max-width:369px){#where{font-size:10px;padding:4px;gap:4px} #where svg{width:12px;height:12px}.tool[data-open=diagnose] span{display:none}.mode{padding:7px 8px}}
+@media (max-height:560px){
+  .bar{display:none}.drawer,.drawer.left{top:var(--top);max-height:calc(100% - var(--top) - var(--bottom));width:min(360px,100% - var(--margin) * 2);z-index:3}
+  .drawer:not([hidden])~#stick,.drawer:not([hidden])~#lift{display:none}
+  #places button{font-size:12px;gap:4px;padding:6px}#places button svg{width:17px;height:17px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Воксельный мир. Перетаскивайте мышью для обзора."></canvas>
+<main id="hud">
+ <header class="top">
+  <div class="glass" id="title">
+    <h1><svg viewBox="0 0 24 24"><path d="M12 2 22 7 12 12 2 7Z" fill="currentColor"/><path d="M2 7v10l10 5 10-5V7M12 12v10m-9-9 4 2v-3m10 3v2l4-2"/></svg>Далёкие земли <a href="../index.html" title="Все демки HellCord">HellCord</a></h1>
+    <button id="where" data-open="jump" title="Координаты и seed" aria-label="Перейти по координатам или изменить seed"><span><b>X</b> <span id="cx"></span></span><span><b>Y</b> <span id="cy"></span></span><span><b>Z</b> <span id="cz"></span></span><svg viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15Z"/></svg></button>
+  </div>
+  <div class="glass strip" id="tools">
+    <button class="mode" id="bug" title="Сравнить алгоритмы на тех же координатах (F)" aria-pressed="true">Баг int</button>
+    <button class="tool" data-open="diagnose" title="Исследовать шум и плотность (I)" aria-label="Исследовать шум и плотность"><svg viewBox="0 0 24 24"><path d="M2 19V5m0 14h20M4 16c8 0 6-12 17-12"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg><span>Анализ</span></button>
+    <button class="tool" data-open="layers" title="Слои, дальность и скорость" aria-label="Настроить слои и полёт"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>Слои</span></button>
+    <button class="icon" data-open="help" title="Управление и пояснения" aria-label="Управление и пояснения"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9c0-4 6-4 6 0 0 2-3 2-3 4m0 3v.2"/></svg></button>
+    <button class="icon" id="hide" title="Скрыть интерфейс (H). Касание или H вернёт его" aria-label="Скрыть интерфейс"><svg viewBox="0 0 24 24"><path d="M3 3l18 18M10 5c5-1 9 2 12 7l-3 4M6 6l-4 6c3 5 9 9 15 6M9 9a4 4 0 0 0 6 6"/></svg></button>
+  </div>
+ </header>
+ <div id="progress"></div><div class="glass" id="notice" role="status" hidden></div>
+ <aside class="drawer" id="drawer" aria-labelledby="heading" hidden>
+   <div class="row"><h2 id="heading"></h2><button id="close" aria-label="Закрыть панель"><svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></svg></button></div>
+   <section id="jump" hidden>
+    <form id="teleport">
+     <div class="row"><label>X<input required type="number" step="any" min="-2000000000" max="2000000000" id="x"></label><label>Z<input required type="number" step="any" min="-2000000000" max="2000000000" id="z"></label></div>
+     <div class="row"><label>Высота Y<input required type="number" min="-20" max="350" step="any" id="y"></label><label>Seed<input required type="number" min="-2147483648" max="2147483647" id="seed"></label><button id="seedRoll" type="button" class="icon" title="Случайный seed" aria-label="Случайный seed"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.1m3.9 4h.1m3.9 4h.1" stroke-width="3"/></svg></button></div>
+     <button type="submit">Переместиться</button>
+    </form>
+    <p>Попробуй X = 12 550 824. Для сравнения оставь тот же seed и переключи «Баг int».</p>
+   </section>
+   <section id="layers" hidden>
+    <h3>Генератор</h3>
+    <div class="row"><label for="octaves">Число октав</label><output id="ocVal"></output></div><input id="octaves" type="range" min="1" max="16" value="16">
+    <p>Каждая новая октава добавляет более мелкие детали. У стены переполняется самая частая октава.</p>
+    <div class="choices" id="switches"></div>
+    <h3>Камера</h3>
+    <div class="row"><label for="speed">Скорость</label><output id="spVal"></output></div><input id="speed" type="range" min="1" max="60" value="16">
+    <div class="row"><label for="radius">Дальность</label><output id="raVal"></output></div><input id="radius" type="range" min="3" max="12" value="8">
+    <p id="perf" class="legend"></p>
+   </section>
+   <section id="diagnose" hidden>
+    <div class="tabs" id="view"><button aria-pressed="true" id="noiseTab">Ячейка шума</button><button id="fieldTab" aria-pressed="false">Срез поля</button></div>
+    <div id="probe">
+      <div class="row"><label for="band">Октава поля low</label><output id="bandVal"></output><select id="axis" aria-label="Ось координат"><option value="x">X</option><option value="z">Z</option></select></div>
+      <input type="range" id="band" min="0" max="15" value="0">
+      <div class="row"><label for="delta">Сдвиг от камеры</label><output id="deltaVal"></output></div><input id="delta" type="range" min="-96" max="96" step="4" value="64">
+      <dl>
+        <dt>Узел мира</dt><dd id="nodeCoord"></dd>
+        <dt>Масштаб</dt><dd id="scale"></dd>
+        <dt>После умножения</dt><dd id="scaled"></dd>
+        <dt>Сдвиг</dt><dd id="offset"></dd>
+        <dt>Вход в шум</dt><dd id="used"></dd>
+        <dt>Номер ячейки</dt><dd id="cell"></dd>
+        <dt>Остаток t</dt><dd id="t"></dd>
+        <dt>fade(t)</dt><dd id="fade"></dd>
+      </dl>
+      <canvas id="plot" width="620" height="236" aria-label="График функции сглаживания и позиция точки"></canvas>
+      <p id="finding"></p>
+      <p class="legend">Шаг сетки равен 4 блокам. Отсчёт от ближайшего узла. Октава 0 самая частая.</p>
+    </div>
+    <div id="cut" hidden>
+      <h3>Вертикальный разрез</h3>
+      <div class="row"><label for="slice">Поле</label><select id="slice"><option value="terrain">Плотность</option><option value="octave">Шум одной октавы</option></select></div>
+      <canvas id="sliceImage" width="256" height="128" aria-label="Разрез по осям X и Y"></canvas>
+      <div id="legend" class="legend"><span style="color:#80c8ff">−</span><span id="sliceLabels"></span><span style="color:#ffb31a">+</span></div>
+      <p id="sliceText"></p>
+      <details open><summary>Интерполяция плотности</summary>
+      <p>Внутри ячейки 4 × 8 × 4 берём восемь узлов. Меняй долю по X. По Z берём координату камеры, высоту ограничиваем слоем мира от 0 до 128.</p>
+      <div class="row"><label for="interp">Доля по X</label><output id="uVal"></output></div><input type="range" id="interp" min="0" max="100" step="1" value="50">
+      <dl><dt>Левая грань</dt><dd id="low"></dd><dt>Правая грань</dt><dd id="high"></dd><dt>Плотность</dt><dd id="result"></dd></dl>
+      </details>
+    </div>
+   </section>
+   <section id="help" hidden>
+    <p>Полетай вдоль стены и выключи «Баг int». На месте стены появится обычный ландшафт. Верни ошибку и выбери «Тоннель», чтобы пролететь сквозь стену.</p>
+    <h3>Полёт</h3>
+    <p>Поверни камеру мышью с зажатой кнопкой или проведи пальцем по небу. На сенсорном экране движение задаёт левый джойстик, высоту меняют стрелки справа.</p>
+    <dl><dt>Движение</dt><dd>W A S D</dd><dt>Вверх и вниз</dt><dd>E / Q</dd><dt>Ускорение</dt><dd>Shift</dd><dt>Скорость</dt><dd>Колесо</dd><dt>Обзор</dt><dd>← ↑ ↓ →</dd><dt>Переключить баг</dt><dd>F</dd><dt>Анализ шума</dt><dd>I</dd><dt>Скрыть меню</dt><dd>H</dd><dt>Вернуть меню</dt><dd>H / касание</dd></dl>
+    <h3>Что сломалось?</h3>
+    <p>До расчёта шума генератор умножает координату на 171,103 и добавляет сдвиг. Приблизительно в 12,55 млн блоков от центра номер ячейки перестаёт помещаться в Java int.</p>
+    <p>При вычитании получается огромный остаток. Полином пятой степени увеличивает ошибку. Вдоль одной оси возникают тоннели, в углу мира появляются целые этажи.</p>
+    <p>В исправленном режиме генератор отбрасывает полные периоды шума до добавления сдвига. Сравни числа на вкладке «Анализ» и попробуй сменить seed через координаты.</p>
+    <p>Эксперимент HellCord воспроизводит причину ошибки Java Beta 1.7.3. Рельеф, материалы и растительность созданы для этой демки. Проект не связан с Mojang или Microsoft.</p>
+    <p><a href="../index.html">Все демки</a> · <a href="https://discord.gg/hellcord" target="_blank" rel="noopener">Обсудить в HellCord</a></p>
+   </section>
+ </aside>
+ <div id="stick" aria-label="Джойстик полёта"><div id="knob"></div></div>
+ <div id="lift"><button id="up" aria-label="Подняться"><svg viewBox="0 0 24 24"><path d="m4 16 8-8 8 8"/></svg></button><button id="down" aria-label="Опуститься"><svg viewBox="0 0 24 24"><path d="m4 8 8 8 8-8"/></svg></button></div>
+ <footer class="bottom">
+   <div class="glass bar"><span><b>WASD</b> полёт</span><span><b>E Q</b> высота</span><span><b>Shift</b> быстрее</span><span><b>Тяни мышью</b> обзор</span><span><b>Колесо</b> <span id="velocity">16 бл/с</span></span></div>
+   <nav class="glass strip" id="places" aria-label="Перелететь к месту"></nav>
+ </footer>
+</main>
+<!-- DEMO -->
+</body></html>
