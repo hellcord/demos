@@ -1,0 +1,270 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Из чего состоит кадр? · HellCord</title>
+<style>
+*{box-sizing:border-box}body{background:#070c14;color:#fffaf0;margin:0;font:16px/1.35 system-ui}
+main{width:min(1200px,100%);margin:auto;padding:16px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+a{color:#caff69;text-decoration:none}header strong{letter-spacing:-.7px;font-size:22px}
+header{margin-bottom:18px}button{color:#e6f4f4;background:#192533;font:inherit;font-weight:650;cursor:pointer;border:none;border-radius:12px;padding:12px 17px}
+button[aria-pressed=true]{color:#091421;background:#caff69}button:hover{filter:brightness(1.18)}nav{gap:6px;justify-content:flex-start;flex-wrap:wrap}
+section{display:grid;grid-template-columns:1fr minmax(270px,30%);gap:24px}figure{position:relative;margin:0;height:min(78vh,900px);overflow:hidden;background:radial-gradient(ellipse,#163040,#070c14 80%);border-radius:16px}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#plot{object-fit:contain}
+output{color:#caff69;font:15px monospace}label{display:block;margin:20px 0 0}label span{display:flex;justify-content:space-between;gap:5px}
+input{width:100%;accent-color:#caff69;margin:10px 0;cursor:pointer}
+small,p{color:#a6bbc9}small{display:block;margin:14px 0}h1{font-size:clamp(23px,3vw,42px);line-height:1.1;letter-spacing:-1px;margin:17px 0}
+#stat{position:absolute;left:15px;bottom:15px;padding:5px 9px;border-radius:6px;background:#060b14bd;color:#fff;font:14px monospace;pointer-events:none}
+[hidden]{display:none!important}@media(max-width:740px){section{display:block}figure{height:48svh}h1{margin-top:20px}button{font-size:14px;padding:10px}label{margin-top:8px}main{padding:10px}header{margin:2px 0 12px}nav{margin-top:12px}} 
+
+figure{isolation:isolate;user-select:none;-webkit-user-select:none}
+#screen:focus{outline:none}
+#screen:focus-visible{outline:2px solid #caff69;outline-offset:-3px}
+#cameraModes,.switch{display:flex;width:fit-content;gap:4px;padding:4px;background:#0b1521eb;border:1px solid #a9bfd323;border-radius:14px}
+#cameraModes{position:absolute;top:14px;left:14px}
+#cameraModes button,.switch button{font-size:14px;padding:9px 13px;border-radius:10px;min-height:40px}
+#cameraModes button[aria-pressed=false],.switch button[aria-pressed=false]{background:transparent}
+#stick{position:absolute;bottom:15px;left:15px;touch-action:none;width:108px;height:108px;border-radius:50%;padding:0;background:#08121f91;border:1px solid #ffffff85;cursor:move;display:grid;place-items:center}
+#stick:before,#stick:after{content:'';position:absolute;inset:50% 7px auto;height:1px;background:#ffffff65}
+#stick:after{transform:rotate(90deg)}
+#stick span{height:42px;width:42px;border-radius:50%;background:#caff69;z-index:1;box-shadow:0 1px 5px #0007}
+.walking #stat{left:auto;right:12px;font-size:12px}
+#curve{height:auto;max-height:62px;pointer-events:none}
+#metrics{margin-top:16px}
+#metrics .row{font-size:13px;color:#a6bbc9}
+#density{color:#caff69;font-weight:600}
+#controls+.row,.row.actions{gap:6px;flex-wrap:wrap;margin-top:12px}
+.actions button{padding:11px 9px;min-height:44px;font-size:14px;flex:auto}
+@media (hover:none){#cameraModes button,.switch button,button{min-height:44px}button:hover{filter:none}}
+@media(max-width:740px){#cameraModes{top:9px;left:9px}#metrics{margin-top:8px}#stat{font-size:12px}#stick{width:98px;height:98px;bottom:10px;left:10px}}
+</style><main><header><strong>&lt;/HΞLL::CORD&gt;</strong><a href="https://discord.gg/hellcord">Discord ↗</a></header>
+<section><figure><canvas id="screen" tabindex="0" aria-label="Сцена 3D"></canvas><canvas id="plot" width="1080" height="760" hidden></canvas><div id="stat">Загружаем сцену…</div><div id="cameraModes" hidden><button id="orbit" aria-pressed="true">Орбита</button><button id="walk" aria-pressed="false">Прогулка</button></div>
+<button id="stick" hidden aria-label="Джойстик движения" tabindex="-1"><span></span></button></figure>
+<aside><nav><button data-mode="london">Лондон</button><button data-mode="kyoto">Киото</button><button data-mode="kitty">Кот</button><button data-mode="lab">Гауссиана</button><button data-mode="fit">Обучение</button></nav>
+<h1>Gaussian Splatting</h1><p id="tip"></p><div id="metrics" hidden>
+<div class="switch"><button id="split">Сравнение</button><button id="residual">Карта ошибки</button></div>
+<canvas id="curve" width="640" height="104" aria-label="Ошибка MAE по шагам в логарифмическом масштабе"></canvas>
+<div class="row"><span id="loss"></span><span id="density"></span></div>
+</div>
+<div id="controls"></div>
+<div class="row actions"><button id="replay">Волна ↻</button><button id="reset">Сбросить</button><button id="play" aria-pressed="false">Автооблёт</button></div>
+<small id="credit"></small></aside></section></main>
+<script type="module">
+import {camera} from './camera.mjs';
+import {viewer} from './view.mjs';
+import {lab,sample} from './lab.mjs';
+const $=s=>document.querySelector(s),screen=$('#screen'),plot=$('#plot'),ctx=plot.getContext('2d'),out=$('#stat');
+let engine,mode,values={},angle=0,navcam,loaded,showError=false,spin=false,token=0,dirty=true,last=0,rolling=false,progress=0;
+const series=[{"step": 0, "mae": 0.141653, "count": 54275}, {"step": 1, "mae": 0.126063, "count": 54275}, {"step": 3, "mae": 0.11375, "count": 54275}, {"step": 7, "mae": 0.100221, "count": 54275}, {"step": 12, "mae": 0.0942753, "count": 54275}, {"step": 20, "mae": 0.0902929, "count": 54275}, {"step": 30, "mae": 0.0827489, "count": 59675}, {"step": 40, "mae": 0.0780011, "count": 59675}, {"step": 50, "mae": 0.0764942, "count": 59675}, {"step": 65, "mae": 0.0724326, "count": 59675}, {"step": 70, "mae": 0.0712338, "count": 72175}, {"step": 80, "mae": 0.0691305, "count": 72175}, {"step": 100, "mae": 0.0656778, "count": 72175}, {"step": 125, "mae": 0.0626325, "count": 72175}, {"step": 140, "mae": 0.0614921, "count": 72175}, {"step": 150, "mae": 0.0594858, "count": 72175}, {"step": 175, "mae": 0.058096, "count": 93275}, {"step": 200, "mae": 0.0548793, "count": 93275}, {"step": 210, "mae": 0.0544873, "count": 93275}, {"step": 225, "mae": 0.0540473, "count": 93275}, {"step": 280, "mae": 0.0510931, "count": 93275}, {"step": 350, "mae": 0.0484154, "count": 122275}, {"step": 420, "mae": 0.0443379, "count": 122275}, {"step": 490, "mae": 0.0423784, "count": 122275}, {"step": 560, "mae": 0.0406765, "count": 155275}, {"step": 630, "mae": 0.0381677, "count": 155275}, {"step": 700, "mae": 0.0363087, "count": 155275}, {"step": 770, "mae": 0.0348337, "count": 155275}, {"step": 840, "mae": 0.0339273, "count": 189275}, {"step": 910, "mae": 0.0326265, "count": 189275}, {"step": 980, "mae": 0.0312932, "count": 189275}, {"step": 1050, "mae": 0.0305403, "count": 189275}, {"step": 1120, "mae": 0.0286763, "count": 189275}, {"step": 1190, "mae": 0.0292742, "count": 228275}, {"step": 1260, "mae": 0.0277591, "count": 228275}, {"step": 1330, "mae": 0.0259514, "count": 228275}, {"step": 1400, "mae": 0.0249534, "count": 228275}, {"step": 1470, "mae": 0.0248731, "count": 228275}, {"step": 1540, "mae": 0.0239236, "count": 228275}, {"step": 1610, "mae": 0.0238384, "count": 255275}, {"step": 1680, "mae": 0.0230227, "count": 255275}, {"step": 1750, "mae": 0.0225638, "count": 255275}, {"step": 1820, "mae": 0.0221262, "count": 255275}, {"step": 1890, "mae": 0.0209611, "count": 255275}, {"step": 1960, "mae": 0.0213875, "count": 255275}, {"step": 2030, "mae": 0.0210873, "count": 274275}, {"step": 2100, "mae": 0.0208463, "count": 274275}, {"step": 2170, "mae": 0.0201505, "count": 274275}, {"step": 2240, "mae": 0.0204725, "count": 274275}, {"step": 2310, "mae": 0.0194538, "count": 274275}, {"step": 2380, "mae": 0.0196195, "count": 274275}, {"step": 2450, "mae": 0.0188459, "count": 274275}, {"step": 2520, "mae": 0.0186876, "count": 274275}, {"step": 2590, "mae": 0.0188955, "count": 274275}, {"step": 2660, "mae": 0.0189503, "count": 274275}, {"step": 2730, "mae": 0.018206, "count": 274275}, {"step": 2800, "mae": 0.0180461, "count": 274275}, {"step": 2870, "mae": 0.0179372, "count": 274275}, {"step": 2940, "mae": 0.0174538, "count": 274275}, {"step": 3000, "mae": 0.0173067, "count": 274275}];
+const photos=new Map();
+function photograph(k){if(!photos.has(k)){const im=new Image();im.onload=()=>dirty=true;im.onerror=()=>{out.textContent='Не удалось загрузить шаг обучения'};im.src='train/'+k+'.jpg';photos.set(k,im)}return photos.get(k)}
+function comparison(){
+ const it=series[values.train],x=Math.round(values.reveal*1080);
+ const ref=photograph('reference'),fit=photograph((showError?'e':'')+it.step);
+ if(!ref.naturalWidth||!fit.naturalWidth)return;
+ $('#train').previousElementSibling.lastChild.textContent=it.step;
+ ctx.clearRect(0,0,1080,760);
+ ctx.drawImage(fit,0,20,1080,720);
+ if(!showError){
+  if(x)ctx.drawImage(ref,0,0,x/1080*ref.width,ref.height,0,20,x,720);
+  ctx.fillStyle='#caff69';ctx.fillRect(x-2,20,5,720);ctx.beginPath();ctx.arc(x,380,23,0,2*Math.PI);ctx.fill();
+  ctx.fillStyle='#102011';ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.fillText('↔',x,389);
+ }
+ function tag(text,x){
+  ctx.font='600 33px system-ui';ctx.textAlign='left';
+  ctx.fillStyle='#060b14cc';ctx.fillRect(x,46,ctx.measureText(text).width+44,59);
+  ctx.fillStyle='#fff';ctx.fillText(text,x+22,87);
+ }
+ if(showError)tag('Светлее — больше ошибка',22);
+ else{if(x>198)tag('Фото',24);if(x<850)tag('Рендер',864)}
+ const loss=(it.mae*100).toFixed(2).replace('.',',')+'%';
+ plot.dataset.frame=(showError?'e':'')+it.step;
+ out.textContent='Шаг '+it.step+'   ·   MAE '+loss;
+ $('#density').textContent=it.count.toLocaleString('ru')+' гауссиан';
+ const g=$('#curve').getContext('2d'),w=640,h=104;
+ g.clearRect(0,0,w,h);
+ // Log step axis keeps the first few updates readable.
+ const point=s=>[8+624*Math.log1p(s.step)/Math.log1p(series.at(-1).step),h-9-85*s.mae/series[0].mae];
+ for(const [i,color] of [[series.length-1,'#384759'],[values.train,'#ffb250']]){
+  g.strokeStyle=color;g.lineWidth=4;g.beginPath();
+  for(let j=0;j<=i;j++)g.lineTo(...point(series[j]));
+  g.stroke();
+ }
+ g.beginPath();g.arc(...point(it),7,0,2*Math.PI);g.fillStyle='#caff69';g.fill();
+}
+const setup={fit:[['train','Шаг оптимизации',0,series.length-1,0],['reveal','Доля фотографии',0,1,.35]],kyoto:[['shrink','Сжать в точки',0,1,0],['zoom','Приближение',.65,2.7,1],['wave','Волна сборки',0,1,1]],lab:[['radius','Растяжение',.4,2.4,1.8],['angle','Поворот, рад',-3.14,3.14,-.48],['x','Смещение',-130,130,0],['hue','Цвет',0,1,.65],['alpha','Непрозрачность',0,1,.92],['yaw','Угол обзора, рад',-1.6,1.6,0]]};
+function set(k,v){const el=$('#'+k);el.value=v;values[k]=+el.value;el.previousElementSibling.lastChild.textContent=k==="wave"?Math.round(values[k]*100)+"%":values[k].toFixed(2);dirty=true}
+function reset(){
+ cancelMotion();spinTo(false);rolling=false;angle=progress=0;
+ values={};navcam=camera(mode);syncWalk();
+ $('#cameraModes').hidden=!navcam?.canWalk;$('#metrics').hidden=mode!=='fit';
+ plot.style.cursor='grab';
+ $('#controls').replaceChildren();for(const [k,name,lo,hi,val] of setup[mode]||setup.kyoto){
+ const l=document.createElement('label');l.innerHTML='<span>'+name+'<output></output></span><input type="range" min="'+lo+'" max="'+hi+'" step=".01" id="'+k+'">';$('#controls').append(l);if(k==='wave'||k==='zoom')$('#'+k).step='.001';if(k==='train')$('#train').step='1';set(k,val);$('#'+k).oninput=e=>{if(k==='wave')rolling=false;if(k==='train'||k==='yaw')spinTo(false);set(k,e.target.value)}
+ }
+ if(mode==='fit'){
+  const fmt=s=>(100*s.mae).toFixed(2).replace('.',',')+'%';
+  $('#loss').textContent='MAE '+fmt(series[0])+' → '+fmt(series.at(-1));
+  errorView(false);
+ }
+}
+async function select(id){
+ const seq=++token;mode=id;const single=id==='lab'||id==='fit';screen.hidden=single;plot.hidden=!single;
+ for(let b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.mode===id);
+ $('#tip').textContent=id==='fit'?'Двигайте границу между фото и рендером. На 3 снимках подбираем цвет и непрозрачность. Там, где ошибка велика, добавляем гауссианы.':single?'Вращайте камеру мышью или пальцем. Сетка показывает сечение объёма, яркость убывает по Гауссу.':id==='kitty'?'Тяните, чтобы вращать кота. Приближайте колёсиком или двумя пальцами.':matchMedia('(pointer:coarse)').matches?'Вращайте сцену пальцем. В «Прогулке» двигайтесь джойстиком, а вторым пальцем осматривайтесь.':'Тяните мышью для обзора. WASD или стрелки — идти, Q и E — высота, Shift — быстрее. Колёсико меняет масштаб.';
+ $('#replay').hidden=single;$('#replay').disabled=true;$('#play').textContent=id==='fit'?'Запустить':'Автооблёт';
+ $('#credit').innerHTML=id==='fit'?'<a href="https://jonbarron.info/mipnerf360/">Mip-NeRF 360 · Barron et al.</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Сохранённые шаги обучения. MAE — средняя абсолютная ошибка RGB на этом снимке. Шкала шагов логарифмическая.':id==='london'?'<a href="https://superspl.at/scene/f4897475">Artillery Passage · David Fletcher</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. SOG Уилла Исткотта, отбор 1 230 000 гауссиан и рендер HellCord.':single?'Цвет зависит от направления взгляда. Здесь использованы постоянная и одна линейная компоненты сферических гармоник.':id==='kyoto'?'<a href="https://github.com/raymondyfei/SharedTestModels">Kyoto · CC0</a> · 500 000 гауссиан, цвет DC.':'<a href="https://superspl.at/scene/79db08c0">Andrej Kurcik · спящий кот</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · отделён фон, конвертация HellCord.';
+ loaded=null;reset();if(single)return;
+ try{out.textContent='Загружаем сцену…';screen.style.opacity=.1;engine??=viewer(screen);const r=await fetch(id+'.splat');if(!r.ok)throw Error('Не удалось загрузить сцену');const buf=await r.arrayBuffer();if(seq!==token)return;
+ out.textContent=engine.load(buf).toLocaleString('ru')+' гауссиан';loaded=id;screen.style.opacity=1;$('#replay').disabled=false;dirty=true
+ }catch(e){if(seq===token)out.textContent=e.message}
+}
+function advance(t){
+ const dt=Math.max(0,Math.min(.075,(t-last)/1000));last=t;
+ travel(dt);
+ if(rolling){progress=Math.min(1,progress+dt/4.2);set('wave',progress);if(progress>=1)rolling=false}
+ if(spin){
+  if(mode==='fit'){
+   set('train',Math.min(series.length-1,progress+=dt*7));
+   if(values.train>=series.length-1)spinTo(false);
+  }else if(mode==='lab'){angle+=dt*.32;set('yaw',1.6*Math.sin(angle))}
+  else navcam.rotate(dt*.32,0);
+  dirty=true;
+ }
+ if(dirty){dirty=false;
+  if(mode==='fit')comparison();
+  else if(mode==='lab'){
+   ctx.clearRect(0,0,1080,760);ctx.save();ctx.translate(540,380);lab(ctx,values);ctx.restore();
+   const v=sample(values);out.textContent='RGB  '+v.rgb.join('  ')+'  ·  α '+values.alpha.toFixed(2);
+  }else if(engine&&loaded===mode){
+   const k=Math.min(devicePixelRatio,1600/Math.max(1,screen.clientWidth,screen.clientHeight));
+   const w=Math.round(screen.clientWidth*k),h=Math.round(screen.clientHeight*k);
+   if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
+   const {eye,target,up,origin}=navcam.pose();
+   const f=mode==='london'?Math.max(w*.65,h*.62):mode==='kitty'?Math.min(w,h)*.915:Math.max(w*.52,h*.56);
+   if(w&&h)engine.draw(eye,target,up,f*values.zoom,values.shrink,values.wave,origin);
+  }
+ }
+ requestAnimationFrame(advance)
+}
+const figure=$('figure'),stick=$('#stick'),touches=new Map(),keys=new Set();
+let joy=null,stickX=0,stickZ=0,pinchZoom=1;
+function spinTo(on){
+ spin=on;
+ $('#play').setAttribute('aria-pressed',String(on));
+}
+function syncWalk(){
+ const active=!!navcam?.walking;
+ $('#walk').setAttribute('aria-pressed',String(active));
+ $('#orbit').setAttribute('aria-pressed',String(!active));
+ stick.hidden=!active;
+ figure.classList.toggle('walking',active);
+}
+function stopStick(){
+ joy=null;stickX=stickZ=0;
+ stick.firstElementChild.style.transform='';
+}
+function cancelMotion(){
+ touches.clear();keys.clear();stopStick();
+}
+function chooseWalk(on){
+ if(!navcam?.canWalk)return;
+ keys.clear();stopStick();spinTo(false);navcam.walk(on);syncWalk();
+ screen.focus({preventScroll:true});dirty=true;
+}
+$('#walk').onclick=()=>chooseWalk(true);
+$('#orbit').onclick=()=>chooseWalk(false);
+const codes=['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+window.addEventListener('keydown',e=>{
+ if(!navcam?.canWalk||e.metaKey||e.altKey||e.ctrlKey)return;
+ if(e.code.startsWith('Shift')){keys.add(e.code);return}
+ if(!codes.includes(e.code)||e.target.matches('input')&&e.code.startsWith('Arrow'))return;
+ e.preventDefault();
+ if(!navcam.walking)chooseWalk(true);
+ if(e.shiftKey)keys.add('fast');
+ spinTo(false);
+ if(!keys.has(e.code))last=performance.now()-16;
+ keys.add(e.code);
+});
+window.addEventListener('keyup',e=>{keys.delete(e.code);if(!e.shiftKey)keys.delete('fast')});
+window.addEventListener('blur',cancelMotion);
+document.addEventListener('visibilitychange',cancelMotion);
+function travel(dt){
+ if(!navcam?.walking)return;
+ const key=(a,b)=>+(keys.has(a)||keys.has(b));
+ const side=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')+stickX;
+ const ahead=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+stickZ;
+ const lift=+keys.has('KeyE')-keys.has('KeyQ');
+ if(navcam.move(side,ahead,lift,dt,keys.has('fast')||key('ShiftLeft','ShiftRight')))dirty=true;
+}
+function steer(e){
+ const b=stick.getBoundingClientRect();
+ const x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;
+ const r=Math.max(32,Math.hypot(x,y));
+ stickX=x/r;stickZ=-y/r;
+ stick.firstElementChild.style.transform='translate('+stickX*32+'px,'+(-stickZ*32)+'px)';
+}
+stick.onpointerdown=e=>{
+ if(joy!==null)return;
+ spinTo(false);joy=e.pointerId;stick.setPointerCapture(joy);steer(e);
+};
+stick.onpointermove=e=>{if(joy===e.pointerId)steer(e)};
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(joy===e.pointerId)stopStick()};
+function pinchSpan(){
+ const [a,b]=touches.values();
+ return Math.max(4,Math.hypot(a.x-b.x,a.y-b.y));
+}
+function wipeAt(x){
+ const r=plot.getBoundingClientRect(),width=Math.min(r.width,r.height*1080/760);
+ set('reveal',.5+(x-r.left-r.width*.5)/width);
+}
+for(const pane of [plot,screen]){
+ pane.onpointerdown=e=>{
+  if(e.button!==0||touches.size>=2||pane===plot&&touches.size)return;
+  spinTo(false);pane.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touches.size===2)pinchZoom=values.zoom/pinchSpan();
+  if(mode==='fit'&&!showError)wipeAt(e.clientX);
+ };
+ pane.onpointermove=e=>{
+  const p=touches.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  p.x=e.clientX;p.y=e.clientY;
+  if(mode==='fit'){if(!showError)wipeAt(p.x);return}
+  if(mode==='lab'){set('yaw',values.yaw+dx*4/pane.clientWidth);return}
+  if(!navcam)return;
+  if(touches.size===2){set('zoom',pinchZoom*pinchSpan());return}
+  const sensitivity=1/Math.max(.75,Math.sqrt(values.zoom));
+  navcam.rotate(dx*3.65*sensitivity/pane.clientWidth,dy*2.15*sensitivity/pane.clientHeight);
+  dirty=true;
+ };
+ pane.onpointerup=pane.onpointercancel=pane.onlostpointercapture=e=>touches.delete(e.pointerId);
+}
+screen.addEventListener('wheel',e=>{
+ if(!navcam)return;
+ e.preventDefault();spinTo(false);
+ const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?screen.clientHeight:1);
+ set('zoom',values.zoom*Math.exp(-pixels*(e.ctrlKey ? .009 : .0018)));
+},{passive:false});
+function errorView(active){
+ showError=active;
+ $('#residual').setAttribute('aria-pressed',String(active));
+ $('#split').setAttribute('aria-pressed',String(!active));
+ $('#reveal').parentElement.hidden=active;
+ plot.style.cursor=active?'default':'ew-resize';
+ dirty=true;
+}
+$('#split').onclick=()=>errorView(false);
+$('#residual').onclick=()=>errorView(true);
+for(let b of document.querySelectorAll('nav button'))b.onclick=()=>select(b.dataset.mode);
+$('#replay').onclick=()=>{set('shrink',0);progress=0;set('wave',0);rolling=true};
+$('#reset').onclick=reset;
+$('#play').onclick=()=>{
+ if(!spin&&mode==='fit'){
+  if(values.train>=series.length-1)set('train',0);
+  progress=values.train;
+ }
+ if(!spin&&mode==='lab')angle=Math.asin(Math.max(-1,Math.min(1,values.yaw/1.6)));
+ spinTo(!spin);
+};
+new ResizeObserver(()=>dirty=true).observe(figure);
+window.onresize=()=>dirty=true;
+select('london');requestAnimationFrame(advance);
+</script></html>
