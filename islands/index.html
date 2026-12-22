@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>3D-мир без единой 3D-модели · HellCord</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23041529%22%2F%3E%3Cpath%20fill%3D%22%2371ffeb%22%20fill-rule%3D%22evenodd%22%20d%3D%22M9%209h46v46H9zM24%2024v16h16V24zM12%2012v7h7v-7zM45%2012v7h7v-7zM12%2045v7h7v-7zM45%2045v7h7v-7z%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2213%22%20fill%3D%22none%22%20stroke%3D%22%23ffba38%22%20stroke-width%3D%224%22%2F%3E%3C%2Fsvg%3E"><title>3D-мир без единой 3D-модели · HellCord</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#050914;color:#fff;font:500 15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 header,footer{position:fixed;left:0;right:0;transition:opacity .32s ease;user-select:none}header{top:0;padding:24px 4vw 65px;background:linear-gradient(#030619a0,transparent);display:flex;align-items:center;gap:14px;pointer-events:none}
@@ -197,6 +197,7 @@ stick.onlostpointercapture=stick.onpointerup=stick.onpointercancel=e=>{
  finger=null;thrust=[0,0];knob.style.transform='';
 };
 if(location.hash==='#ray')seek(17.39);
+window.addEventListener('hashchange',()=>{if(location.hash==='#ray'){seek(17.39);playState(true)}});
 
 const rayBox=$('#steps'),intro=touch?'Потяните кадр для обзора. На паузе появится джойстик для полёта.':$('#guide').textContent;
 const stops=[19.68,21.56,22.49,23.85,25.39];
